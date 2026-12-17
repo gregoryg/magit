@@ -504,9 +504,9 @@ which only lists the first one found."
 The completion choices are the basenames of top-levels of
 repositories found in the directories specified by option
 `magit-repository-directories'.  In case of name conflicts
-the basenames are prefixed with the name of the respective
-parent directories.  The returned value is the actual path
-to the selected repository.
+parent directory names are appended to the basenames, followed
+by the remote prefix if necessary.  The returned value is the
+actual path to the selected repository.
 
 If READ-DIRECTORY-NAME is non-nil or no repositories can be
 found based on the value of `magit-repository-directories',
@@ -552,29 +552,49 @@ instead."
                                    directory-files-no-dot-files-regexp t))))))
 
 (defun magit-list-repos-uniquify (alist)
-  (let (result (dict (make-hash-table :test #'equal)))
-    (dolist (a (delete-dups alist))
-      (puthash (car a) (cons (cdr a) (gethash (car a) dict)) dict))
-    (maphash
-     (lambda (key value)
-       (if (length= value 1)
-           (push (cons key (car value)) result)
-         (setq result
-               (append
-                result
-                (magit-list-repos-uniquify
-                 (mapcar (lambda (v)
-                           (cons (concat
-                                  key
-                                  (or (bound-and-true-p uniquify-separator)
-                                      "\\")
-                                  (file-name-nondirectory
-                                   (directory-file-name
-                                    (substring v 0 (- (1+ (length key)))))))
-                                 v))
-                         value))))))
-     dict)
-    result))
+  "Return ALIST of (NAME . DIRECTORY) pairs with unique repository names."
+  (let ((separator (or (bound-and-true-p uniquify-separator) "\\"))
+        (names (make-hash-table :test #'equal))
+        (repos (copy-tree alist))
+        (parents (make-hash-table :test #'equal))
+        (again t))
+    ;; A generated name can itself match another repository's basename.
+    (while again
+      (setq again nil
+            repos (delete-dups repos))
+      (clrhash names)
+      (dolist (repo repos)
+        (push repo (gethash (car repo) names)))
+      (maphash
+       (lambda (name group)
+         (when (cdr group)
+           (setq again t)
+           (dolist (repo group)
+             (let* ((dir (cdr repo))
+                    (parts (gethash dir parents 'unknown)))
+               (when (eq parts 'unknown)
+                 (setq parts (magit-repos--parents dir)))
+               ;; Fall back to the original path if we run out of parents.
+               (setcar repo (if parts (concat name separator (pop parts)) dir))
+               (puthash dir parts parents)))))
+       names))
+    repos))
+
+(defun magit-repos--parents (dir)
+  "Return the parent names of DIR, innermost first."
+  ;; Avoid expanding a relative name over an existing Tramp connection.
+  (let* ((local (or (file-remote-p dir 'localname 'never)
+                    (file-local-name dir)))
+         (parts (file-name-split (directory-file-name local))))
+    ;; Keep the original remote prefix, including any intermediate hops.
+    (unless (equal local dir)
+      (when (equal (car parts) "")
+        (pop parts))
+      (push (if (string-suffix-p local dir)
+                (string-remove-suffix local dir)
+              (file-remote-p dir))
+            parts))
+    (cdr (nreverse parts))))
 
 (defun magit-repos-alist ()
   (magit-list-repos-uniquify

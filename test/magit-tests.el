@@ -490,6 +490,47 @@ Recent commits\n[[:xdigit:]]\\{7,\\} master dummy\\'"
                "\\`Head:[[:space:]]+master dummy\n\nRecent commits\\'"
                (magit-test-visible-text))))))
 
+;;; Reading a Repository
+
+(ert-deftest magit-list-repos-uniquify:tramp ()
+  (let* ((uniquify-separator "/")
+         (local "/home/user/src/repo/")
+         (remote (concat "/ssh:host:" local))
+         (other (concat "/ssh:jump|ssh:host:" local))
+         (repos (magit-list-repos-uniquify
+                 `(("repo" . ,local)
+                   ("repo" . ,remote)
+                   ("repo" . ,other)))))
+    (should (equal (cdr (assoc "repo/src/user/home/" repos)) local))
+    (should (equal (cdr (assoc "repo/src/user/home//ssh:host:" repos)) remote))
+    (should (equal (cdr (assoc "repo/src/user/home//ssh:jump|ssh:host:" repos))
+                   other))))
+
+(ert-deftest magit-list-repos-uniquify:separator ()
+  (let* ((uniquify-separator " :: ")
+         (repos (magit-list-repos-uniquify
+                 '(("repo" . "/one/src/repo/")
+                   ("repo" . "/two/src/repo/")
+                   ("repo" . "/three/repo/")
+                   ("repo" . "/three/repo/")
+                   ("other" . "/one/other/")))))
+    (should (length= repos 4))
+    (should (equal (cdr (assoc "repo :: src :: one" repos)) "/one/src/repo/"))
+    (should (equal (cdr (assoc "repo :: src :: two" repos)) "/two/src/repo/"))
+    (should (equal (cdr (assoc "repo :: three" repos)) "/three/repo/"))
+    (should (equal (cdr (assoc "other" repos)) "/one/other/"))))
+
+(ert-deftest magit-list-repos-uniquify:ambiguous-name ()
+  ;; Appending "src" yields the basename of the third repository.
+  (let* ((uniquify-separator "")
+         (repos (magit-list-repos-uniquify
+                 '(("repo" . "/src/repo/")
+                   ("repo" . "/lib/repo/")
+                   ("reposrc" . "/reposrc/")))))
+    (should (length= repos 3))
+    (dolist (dir '("/src/repo/" "/lib/repo/" "/reposrc/"))
+      (should (equal (cdr (assoc (car (rassoc dir repos)) repos)) dir)))))
+
 ;;; Repository List
 
 (ert-deftest magit-repolist-column-version:no-commits ()
