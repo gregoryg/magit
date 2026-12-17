@@ -276,6 +276,24 @@ of 20.
 - [X] Manual, EXWM host: commit in =.notes/= from Magit over TRAMP
   (Gregory, 2026-11-24)
 
+* IN-TEST Distinguish matching local and TRAMP repositories [2/4]
+Branch =repolist/uniquify-tramp= from =upstream/main= at =f9c65385=.
+Recursive discovery expands both paths.  When all parents match,
+=magit-list-repos-uniquify= used the growing display name to slice past
+the local root.  The fix walks parent names separately and keeps the
+remote prefix as the final component.  Shortening names by dropping
+shared parents remains a separate enhancement.
+
+- [X] Cover matching paths, multi-hop TRAMP, custom separators and
+  ambiguous completion names in ERT
+- [X] Verify on perihelion (2026-12-17).  =make lisp= was clean and
+  =make test= passed 40/40 on the topic and 56/56 in a temporary copy
+  combined with =gjg=.  Depth-one discovery, refresh and selection
+  passed with a local shell as the TRAMP endpoint.
+- [ ] Include the topic in the saved update script and integrate into =gjg=
+- [ ] On the EXWM host, list matching local and perihelion repositories
+  at depth one and check that completion opens each intended checkout
+
 * TODO Investigate a rare =magit-repolist-fetch:async= failure [0/1]
 Seen once in 46 full-suite runs on 2026-11-24, in =gjg= merged with
 =fix/toplevel-tramp-worktree=: the queue stopped after 3 of 4 repositories
