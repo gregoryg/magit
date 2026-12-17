@@ -87,8 +87,9 @@ trailing period, body wrapped near 70 columns explaining why.  See
 - A fix for a regression cites the commit that caused it as a footnote, as in
   =eb8c592f=: =[1: 58a46982]= in the text, and below it
   =1: <date> <full hash>= followed by the indented subject.
-- Regression tests go in a separate, following commit titled
-  =test: Prevent fixed <function> regression=, as in =d08eca92=.
+- Normally include regression tests in the same commit as the fix, as in
+  =1d6e3713=.  Separate test commits are appropriate when adding coverage for
+  existing functionality or when the tests warrant independent review.
 - Commits carrying a =Co-Authored-By: Claude= trailer contain generated code;
   rewrite those before proposing them upstream (see "Proposing a topic
   upstream").
